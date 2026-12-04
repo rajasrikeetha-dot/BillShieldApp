@@ -6,6 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,14 +17,15 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Sign up, login, logout, "who am I" and forgot password for Bill Shield. */
 public class AuthApi {
 
-    static final Path USERS_FILE = Path.of("C:\\BillShieldApp", "data", "users.txt");
-    static final Map<String, String> SESSIONS = new ConcurrentHashMap<>();   // token -> email
-    static final Map<String, String[]> RESETS = new ConcurrentHashMap<>();   // email -> {code, expiryMillis, wrongTries}
+    static final Path USERS_FILE = Path.of("data", "users.txt");
+    static final Map<String, String> SESSIONS = new ConcurrentHashMap<>();   // token -> email (local mode)
+    static final Map<String, String[]> RESETS = new ConcurrentHashMap<>();   // email -> {code, expiryMillis, wrongTries} (local mode)
 
     static void register(HttpServer server) throws IOException {
-        Files.createDirectories(USERS_FILE.getParent());
-        if (!Files.exists(USERS_FILE)) Files.createFile(USERS_FILE);
-
+        if (!Db.enabled()) {
+            Files.createDirectories(USERS_FILE.getParent());
+            if (!Files.exists(USERS_FILE)) Files.createFile(USERS_FILE);
+        }
         server.createContext("/api/signup", AuthApi::signup);
         server.createContext("/api/login",  AuthApi::login);
         server.createContext("/api/logout", AuthApi::logout);
@@ -30,9 +34,19 @@ public class AuthApi {
         server.createContext("/api/reset",  AuthApi::reset);
     }
 
-    // ---------- users file: email <TAB> name <TAB> salt <TAB> hash ----------
+    // ---------- users: email, name, salt, hash ----------
 
     static synchronized String[] findUser(String email) throws IOException {
+        if (Db.enabled()) {
+            try (Connection c = Db.get();
+                 PreparedStatement ps = c.prepareStatement("SELECT email, name, salt, hash FROM users WHERE email = ?")) {
+                ps.setString(1, email);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) return new String[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)};
+                }
+                return null;
+            } catch (Exception e) { throw new IOException(e); }
+        }
         List<String> lines = Files.readAllLines(USERS_FILE, StandardCharsets.UTF_8);
         for (String line : lines) {
             String[] p = line.split("\t");
@@ -42,11 +56,27 @@ public class AuthApi {
     }
 
     static synchronized void addUser(String email, String name, String salt, String hash) throws IOException {
+        if (Db.enabled()) {
+            try (Connection c = Db.get();
+                 PreparedStatement ps = c.prepareStatement("INSERT INTO users (email, name, salt, hash) VALUES (?, ?, ?, ?)")) {
+                ps.setString(1, email); ps.setString(2, name); ps.setString(3, salt); ps.setString(4, hash);
+                ps.executeUpdate();
+                return;
+            } catch (Exception e) { throw new IOException(e); }
+        }
         String line = email + "\t" + name + "\t" + salt + "\t" + hash + "\n";
         Files.writeString(USERS_FILE, line, StandardCharsets.UTF_8, StandardOpenOption.APPEND);
     }
 
     static synchronized void changePassword(String email, String salt, String hash) throws IOException {
+        if (Db.enabled()) {
+            try (Connection c = Db.get();
+                 PreparedStatement ps = c.prepareStatement("UPDATE users SET salt = ?, hash = ? WHERE email = ?")) {
+                ps.setString(1, salt); ps.setString(2, hash); ps.setString(3, email);
+                ps.executeUpdate();
+                return;
+            } catch (Exception e) { throw new IOException(e); }
+        }
         List<String> lines = Files.readAllLines(USERS_FILE, StandardCharsets.UTF_8);
         List<String> out = new ArrayList<>();
         for (String line : lines) {
@@ -55,6 +85,112 @@ public class AuthApi {
             out.add(line);
         }
         Files.write(USERS_FILE, out, StandardCharsets.UTF_8);
+    }
+
+    // ---------- sessions (database or memory) ----------
+
+    static void saveSession(String token, String email) throws IOException {
+        if (Db.enabled()) {
+            try (Connection c = Db.get();
+                 PreparedStatement ps = c.prepareStatement("INSERT INTO sessions (token, email) VALUES (?, ?)")) {
+                ps.setString(1, token); ps.setString(2, email);
+                ps.executeUpdate();
+                return;
+            } catch (Exception e) { throw new IOException(e); }
+        }
+        SESSIONS.put(token, email);
+    }
+
+    static String sessionEmail(String token) {
+        if (token == null) return null;
+        if (Db.enabled()) {
+            try (Connection c = Db.get();
+                 PreparedStatement ps = c.prepareStatement("SELECT email FROM sessions WHERE token = ?")) {
+                ps.setString(1, token);
+                try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getString(1) : null; }
+            } catch (Exception e) { return null; }
+        }
+        return SESSIONS.get(token);
+    }
+
+    static void deleteSession(String token) {
+        if (Db.enabled()) {
+            try (Connection c = Db.get();
+                 PreparedStatement ps = c.prepareStatement("DELETE FROM sessions WHERE token = ?")) {
+                ps.setString(1, token);
+                ps.executeUpdate();
+            } catch (Exception e) { /* ignore */ }
+            return;
+        }
+        SESSIONS.remove(token);
+    }
+
+    static void deleteSessionsOf(String email) {
+        if (Db.enabled()) {
+            try (Connection c = Db.get();
+                 PreparedStatement ps = c.prepareStatement("DELETE FROM sessions WHERE email = ?")) {
+                ps.setString(1, email);
+                ps.executeUpdate();
+            } catch (Exception e) { /* ignore */ }
+            return;
+        }
+        SESSIONS.values().removeIf(e -> e.equals(email));
+    }
+
+    // ---------- reset codes (database or memory) ----------
+
+    static void saveReset(String email, String code, long expiry) throws IOException {
+        if (Db.enabled()) {
+            try (Connection c = Db.get();
+                 PreparedStatement ps = c.prepareStatement(
+                         "INSERT INTO resets (email, code, expiry, tries) VALUES (?, ?, ?, 0) " +
+                         "ON CONFLICT (email) DO UPDATE SET code = EXCLUDED.code, expiry = EXCLUDED.expiry, tries = 0")) {
+                ps.setString(1, email); ps.setString(2, code); ps.setLong(3, expiry);
+                ps.executeUpdate();
+                return;
+            } catch (Exception e) { throw new IOException(e); }
+        }
+        RESETS.put(email, new String[]{code, String.valueOf(expiry), "0"});
+    }
+
+    /** Returns {code, expiryMillis, tries} or null. */
+    static String[] loadReset(String email) {
+        if (Db.enabled()) {
+            try (Connection c = Db.get();
+                 PreparedStatement ps = c.prepareStatement("SELECT code, expiry, tries FROM resets WHERE email = ?")) {
+                ps.setString(1, email);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) return new String[]{rs.getString(1), String.valueOf(rs.getLong(2)), String.valueOf(rs.getInt(3))};
+                }
+                return null;
+            } catch (Exception e) { return null; }
+        }
+        return RESETS.get(email);
+    }
+
+    static void saveTries(String email, int tries) {
+        if (Db.enabled()) {
+            try (Connection c = Db.get();
+                 PreparedStatement ps = c.prepareStatement("UPDATE resets SET tries = ? WHERE email = ?")) {
+                ps.setInt(1, tries); ps.setString(2, email);
+                ps.executeUpdate();
+            } catch (Exception e) { /* ignore */ }
+            return;
+        }
+        String[] r = RESETS.get(email);
+        if (r != null) r[2] = String.valueOf(tries);
+    }
+
+    static void deleteReset(String email) {
+        if (Db.enabled()) {
+            try (Connection c = Db.get();
+                 PreparedStatement ps = c.prepareStatement("DELETE FROM resets WHERE email = ?")) {
+                ps.setString(1, email);
+                ps.executeUpdate();
+            } catch (Exception e) { /* ignore */ }
+            return;
+        }
+        RESETS.remove(email);
     }
 
     // ---------- the actions ----------
@@ -96,7 +232,7 @@ public class AuthApi {
 
     static void logout(HttpExchange ex) throws IOException {
         String token = Util.cookie(ex, "bs_session");
-        if (token != null) SESSIONS.remove(token);
+        if (token != null) deleteSession(token);
         ex.getResponseHeaders().add("Set-Cookie", "bs_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax");
         Util.json(ex, 200, "{\"ok\":true}");
     }
@@ -109,7 +245,7 @@ public class AuthApi {
         Util.json(ex, 200, "{\"ok\":true,\"name\":" + Util.quote(user[1]) + ",\"email\":" + Util.quote(email) + "}");
     }
 
-     /** Step 1 of "forgot password": make a 6-digit code and email it to the user. */
+    /** Step 1 of "forgot password": make a 6-digit code and email it to the user. */
     static void forgot(HttpExchange ex) throws IOException {
         if (!ex.getRequestMethod().equals("POST")) { Util.error(ex, 405, "Use POST"); return; }
         Map<String, String> in = Util.parse(Util.readBody(ex));
@@ -119,7 +255,7 @@ public class AuthApi {
 
         String code = String.format("%06d", Util.RANDOM.nextInt(1_000_000));
         long expiry = System.currentTimeMillis() + 10 * 60 * 1000;
-        RESETS.put(email, new String[]{code, String.valueOf(expiry), "0"});
+        saveReset(email, code, expiry);
 
         String name = user[1];
         // send the email in the background so the page does not have to wait
@@ -140,6 +276,7 @@ public class AuthApi {
 
         Util.json(ex, 200, "{\"ok\":true,\"emailed\":true}");
     }
+
     /** Step 2 of "forgot password": check the code and save the new password. */
     static void reset(HttpExchange ex) throws IOException {
         if (!ex.getRequestMethod().equals("POST")) { Util.error(ex, 405, "Use POST"); return; }
@@ -149,28 +286,28 @@ public class AuthApi {
         String password = in.getOrDefault("password", "");
 
         if (password.length() < 6) { Util.error(ex, 400, "Password must have at least 6 characters."); return; }
-        String[] r = RESETS.get(email);
+        String[] r = loadReset(email);
         if (r == null || System.currentTimeMillis() > Long.parseLong(r[1])) {
-            RESETS.remove(email);
+            deleteReset(email);
             Util.error(ex, 400, "This code has expired. Please ask for a new code.");
             return;
         }
         int tries = Integer.parseInt(r[2]) + 1;
         if (tries > 5) {
-            RESETS.remove(email);
+            deleteReset(email);
             Util.error(ex, 400, "Too many wrong tries. Please ask for a new code.");
             return;
         }
-        r[2] = String.valueOf(tries);
+        saveTries(email, tries);
         if (!MessageDigest.isEqual(code.getBytes(StandardCharsets.UTF_8), r[0].getBytes(StandardCharsets.UTF_8))) {
-            Util.error(ex, 400, "Wrong code. Please check the Java terminal and try again.");
+            Util.error(ex, 400, "Wrong code. Please check your email and try again.");
             return;
         }
 
         String salt = Util.newSalt();
         changePassword(email, salt, Util.hashPassword(password, salt));
-        RESETS.remove(email);
-        SESSIONS.values().removeIf(e -> e.equals(email));     // log out old sessions
+        deleteReset(email);
+        deleteSessionsOf(email);     // log out old sessions
         Util.json(ex, 200, "{\"ok\":true}");
     }
 
@@ -178,13 +315,12 @@ public class AuthApi {
 
     /** Returns the email of the logged-in user, or null if nobody is logged in. */
     static String currentEmail(HttpExchange ex) {
-        String token = Util.cookie(ex, "bs_session");
-        return token == null ? null : SESSIONS.get(token);
+        return sessionEmail(Util.cookie(ex, "bs_session"));
     }
 
-    static void startSession(HttpExchange ex, String email) {
+    static void startSession(HttpExchange ex, String email) throws IOException {
         String token = Util.newToken();
-        SESSIONS.put(token, email);
+        saveSession(token, email);
         ex.getResponseHeaders().add("Set-Cookie",
                 "bs_session=" + token + "; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax");
     }

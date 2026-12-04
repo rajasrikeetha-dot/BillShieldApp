@@ -12,6 +12,7 @@ public class Server {
     static final Path WEB = Path.of("web").toAbsolutePath().normalize();
 
     public static void main(String[] args) throws Exception {
+        Db.init();
        HttpServer server = HttpServer.create(new InetSocketAddress(PORT), 0);
         // 1) A small test API
         server.createContext("/api/ping", ex ->
