@@ -8,12 +8,11 @@ import java.nio.file.Path;
 
 public class Server {
 
-    static final int PORT = 8080;
+    static final int PORT = System.getenv("PORT") != null ? Integer.parseInt(System.getenv("PORT")) : 8080;
     static final Path WEB = Path.of("web").toAbsolutePath().normalize();
 
     public static void main(String[] args) throws Exception {
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", PORT), 0);
-
+       HttpServer server = HttpServer.create(new InetSocketAddress(PORT), 0);
         // 1) A small test API
         server.createContext("/api/ping", ex ->
             send(ex, 200, "application/json",
