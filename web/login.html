@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0b1b4d">
-<title>Sign in - Bill Shield</title>
+<title>Login - Bill Shield</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--navy:#0b1b4d;--blue:#2563eb;--muted:#64748b;--red:#dc2626;--green:#16a34a}
@@ -30,6 +30,7 @@ input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px rgba(37,9
 .go{width:100%;margin-top:20px;padding:15px;border:0;border-radius:40px;font:inherit;font-weight:800;font-size:16px;color:#fff;background:linear-gradient(135deg,#3b82f6,#1d4ed8);box-shadow:0 12px 24px rgba(37,99,235,.4);cursor:pointer}
 .go:disabled{opacity:.65;cursor:wait}
 .link{background:none;border:0;color:var(--blue);font:inherit;font-weight:700;font-size:14px;cursor:pointer;padding:6px 0}
+.link:disabled{color:#94a3b8;cursor:default}
 .row{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
 .msg{display:none;margin-top:14px;padding:12px 14px;border-radius:12px;font-size:14px;font-weight:600;line-height:1.4}
 .msg.err{display:block;background:#fee2e2;color:var(--red)}
@@ -38,6 +39,7 @@ input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px rgba(37,9
 .meter i{display:block;height:100%;width:0;border-radius:6px;transition:.3s}
 .hint{font-size:12px;color:var(--muted);margin-top:5px}
 .view{display:none}.view.on{display:block}
+.switch{text-align:center;color:var(--muted);font-size:14px;margin-top:16px}
 .foot{text-align:center;color:#cbd5e1;font-size:12.5px;margin-top:18px}
 </style>
 </head>
@@ -46,27 +48,29 @@ input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px rgba(37,9
   <div class="logo"><svg width="44" height="48" viewBox="0 0 38 42"><path d="M19 2L35 8V21C35 31 28 38 19 40C10 38 3 31 3 21V8Z" fill="#fff"/><path d="M11 21L17 27L27 15" stroke="#22c55e" stroke-width="3.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Bill<span>Shield</span></b></div>
 
   <div class="card">
-    <div class="tabs" id="tabs"><button id="tLogin" class="on">Sign in</button><button id="tSignup">Create account</button></div>
+    <div class="tabs" id="tabs"><button id="tLogin" class="on">Login</button><button id="tSignup">Sign up</button></div>
 
-    <!-- SIGN IN -->
+    <!-- LOGIN -->
     <form class="view on" id="vLogin" novalidate>
-      <h2>Welcome back</h2><p class="sub">Sign in to see your bills, warranties and due dates.</p>
+      <h2>Welcome back</h2><p class="sub">Login to see your bills, warranties and due dates.</p>
       <label for="lEmail">Email</label><input id="lEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
       <label for="lPass">Password</label><div class="f"><input id="lPass" type="password" autocomplete="current-password" placeholder="Your password"><button type="button" class="eye" data-for="lPass">Show</button></div>
       <div class="row"><span></span><button type="button" class="link" id="toForgot">Forgot password?</button></div>
-      <button class="go" type="submit">Sign in</button>
+      <button class="go" type="submit">Login</button>
       <div class="msg" id="mLogin"></div>
+      <div class="switch">New here? <button type="button" class="link" id="toSignup">Sign up</button></div>
     </form>
 
-    <!-- CREATE ACCOUNT -->
+    <!-- SIGN UP -->
     <form class="view" id="vSignup" novalidate>
       <h2>Create your account</h2><p class="sub">Free forever. Takes less than a minute.</p>
       <label for="sName">Your name</label><input id="sName" type="text" autocomplete="name" placeholder="Full name">
       <label for="sEmail">Email</label><input id="sEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
       <label for="sPass">Password</label><div class="f"><input id="sPass" type="password" autocomplete="new-password" placeholder="At least 6 characters"><button type="button" class="eye" data-for="sPass">Show</button></div>
       <div class="meter"><i id="meter"></i></div><div class="hint" id="meterT">Use 8+ characters with numbers for a strong password.</div>
-      <button class="go" type="submit">Create account</button>
+      <button class="go" type="submit">Sign up</button>
       <div class="msg" id="mSignup"></div>
+      <div class="switch">Already have an account? <button type="button" class="link" id="toLogin">Login</button></div>
     </form>
 
     <!-- FORGOT: step 1 -->
@@ -74,7 +78,7 @@ input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px rgba(37,9
       <h2>Forgot password?</h2><p class="sub">Enter your email. We will send you a 6-digit code.</p>
       <label for="fEmail">Email</label><input id="fEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
       <button class="go" type="submit">Send code</button>
-      <div class="row"><button type="button" class="link back">&larr; Back to sign in</button><span></span></div>
+      <div class="row"><button type="button" class="link back">&larr; Back to login</button><span></span></div>
       <div class="msg" id="mForgot"></div>
     </form>
 
@@ -84,7 +88,7 @@ input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px rgba(37,9
       <label for="rCode">6-digit code</label><input id="rCode" class="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="------">
       <label for="rPass">New password</label><div class="f"><input id="rPass" type="password" autocomplete="new-password" placeholder="At least 6 characters"><button type="button" class="eye" data-for="rPass">Show</button></div>
       <button class="go" type="submit">Save new password</button>
-      <div class="row"><button type="button" class="link back">&larr; Back to sign in</button><button type="button" class="link" id="resend">Resend code</button></div>
+      <div class="row"><button type="button" class="link back">&larr; Back to login</button><button type="button" class="link" id="resend">Resend code</button></div>
       <div class="msg" id="mReset"></div>
     </form>
   </div>
@@ -95,8 +99,11 @@ input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px rgba(37,9
 function $(id){return document.getElementById(id)}
 var emailForReset="";
 
-/* already logged in? go straight to the dashboard */
+/* already logged in on this phone? go straight to the dashboard */
 fetch("/api/me").then(function(r){if(r.ok)location.replace("dashboard.html")}).catch(function(){});
+
+/* remember the last email used on this phone */
+try{var le=localStorage.getItem("bsLastEmail");if(le)$("lEmail").value=le}catch(e){}
 
 function api(path,body){
   return fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
@@ -110,36 +117,41 @@ function show(id){
   document.querySelectorAll(".msg").forEach(function(m){m.className="msg";m.textContent=""});
 }
 function say(id,text,ok){var m=$(id);m.textContent=text;m.className="msg "+(ok?"ok":"err")}
-function busy(form,on,label){var b=form.querySelector(".go");b.disabled=on;if(label)b.textContent=on?"Please wait...":label}
+function busy(form,on,label){var b=form.querySelector(".go");b.disabled=on;b.textContent=on?"Please wait...":label}
 function goDash(){location.href="dashboard.html"}
 function validEmail(e){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)}
+function remember(email){try{localStorage.setItem("bsLastEmail",email)}catch(e){}}
 
 $("tLogin").onclick=function(){show("vLogin")};
 $("tSignup").onclick=function(){show("vSignup")};
+$("toSignup").onclick=function(){show("vSignup")};
+$("toLogin").onclick=function(){show("vLogin")};
 $("toForgot").onclick=function(){$("fEmail").value=$("lEmail").value;show("vForgot")};
 document.querySelectorAll(".back").forEach(function(b){b.onclick=function(){show("vLogin")}});
 document.querySelectorAll(".eye").forEach(function(b){b.onclick=function(){
   var i=$(b.dataset.for),h=i.type==="password";i.type=h?"text":"password";b.textContent=h?"Hide":"Show"}});
 
+/* LOGIN */
 $("vLogin").onsubmit=function(e){e.preventDefault();var f=this;
   var email=$("lEmail").value.trim().toLowerCase(),pw=$("lPass").value;
   if(!validEmail(email))return say("mLogin","Please enter a valid email.");
   if(!pw)return say("mLogin","Please enter your password.");
-  busy(f,true,"Sign in");
+  busy(f,true,"Login");
   api("/api/login",{email:email,password:pw}).then(function(d){
-    if(d.ok){try{localStorage.setItem("billshieldCurrent",JSON.stringify({name:d.name,email:d.email}))}catch(x){}goDash()}
-    else{busy(f,false,"Sign in");say("mLogin",d.error||"Could not sign in.")}});
+    if(d.ok){remember(email);try{localStorage.setItem("billshieldCurrent",JSON.stringify({name:d.name,email:d.email}))}catch(x){}goDash()}
+    else{busy(f,false,"Login");say("mLogin",d.error||"Could not login.")}});
 };
 
+/* SIGN UP */
 $("vSignup").onsubmit=function(e){e.preventDefault();var f=this;
   var name=$("sName").value.trim(),email=$("sEmail").value.trim().toLowerCase(),pw=$("sPass").value;
   if(!name)return say("mSignup","Please type your name.");
   if(!validEmail(email))return say("mSignup","Please enter a valid email.");
   if(pw.length<6)return say("mSignup","Password must have at least 6 characters.");
-  busy(f,true,"Create account");
+  busy(f,true,"Sign up");
   api("/api/signup",{name:name,email:email,password:pw}).then(function(d){
-    if(d.ok){try{localStorage.setItem("billshieldCurrent",JSON.stringify({name:d.name,email:d.email}))}catch(x){}goDash()}
-    else{busy(f,false,"Create account");say("mSignup",d.error||"Could not create the account.")}});
+    if(d.ok){remember(email);try{localStorage.setItem("billshieldCurrent",JSON.stringify({name:d.name,email:d.email}))}catch(x){}goDash()}
+    else{busy(f,false,"Sign up");say("mSignup",d.error||"Could not create the account.")}});
 };
 $("sPass").oninput=function(){
   var p=this.value,s=0;if(p.length>=6)s++;if(p.length>=8)s++;if(/[0-9]/.test(p))s++;if(/[A-Z]/.test(p)&&/[a-z]/.test(p))s++;if(/[^A-Za-z0-9]/.test(p))s++;
@@ -147,9 +159,10 @@ $("sPass").oninput=function(){
   $("meterT").textContent=!p?"Use 8+ characters with numbers for a strong password.":s<=2?"Weak password":s<=3?"Okay password":"Strong password";
 };
 
+/* FORGOT PASSWORD */
 var cooldown=null;
-function startCooldown(){var left=30,b=$("resend");b.disabled=true;clearInterval(cooldown);
-  cooldown=setInterval(function(){left--;if(left<=0){clearInterval(cooldown);b.disabled=false;b.textContent="Resend code"}else b.textContent="Resend in "+left+"s"},1000);b.textContent="Resend in 30s"}
+function startCooldown(){var left=30,b=$("resend");b.disabled=true;clearInterval(cooldown);b.textContent="Resend in 30s";
+  cooldown=setInterval(function(){left--;if(left<=0){clearInterval(cooldown);b.disabled=false;b.textContent="Resend code"}else b.textContent="Resend in "+left+"s"},1000)}
 function sendCode(email,done){
   api("/api/forgot",{email:email}).then(function(d){
     if(d.ok){emailForReset=email;$("resetSub").textContent="We sent a 6-digit code to "+email+". It works for 10 minutes. Check Spam too.";startCooldown()}
@@ -168,7 +181,7 @@ $("vReset").onsubmit=function(e){e.preventDefault();var f=this;
   busy(f,true,"Save new password");
   api("/api/reset",{email:emailForReset,code:code,password:pw}).then(function(d){
     busy(f,false,"Save new password");
-    if(d.ok){show("vLogin");$("lEmail").value=emailForReset;$("lPass").value="";say("mLogin","Password changed. Please sign in with your new password.",true)}
+    if(d.ok){show("vLogin");$("lEmail").value=emailForReset;$("lPass").value="";say("mLogin","Password changed. Please login with your new password.",true)}
     else say("mReset",d.error||"Could not change the password.")});
 };
 </script>
